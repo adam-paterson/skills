@@ -1,41 +1,42 @@
-# UI SDK web components
+# Worked example: UI SDK web components
 
-UI SDK (Vercel, Apache-2.0, source at `vercel-labs/ui`, in beta) is an accessible component library shipped as `ui-*` custom elements. It works in a plain HTML file with no build step, which is why it suits artifacts.
+UI SDK is an accessible component library from Vercel, published under Apache-2.0 at `vercel-labs/ui` and still in beta. It ships as `ui-*` custom elements, so it works in a plain HTML page. It loads its components as modules, which makes it the bundling case in [`libraries.md`](libraries.md).
 
 ## Before writing markup
 
-Fetch `https://ui-sdk.dev/web.md`: the whole web-components doc in one file. Per-component docs live at `https://ui-sdk.dev/docs/web-components/components/<name>.md`. Treat those pages as the source of truth for tag and attribute names; what follows is the shape, so a fetch failure does not leave you guessing.
+Fetch `https://ui-sdk.dev/web.md`, the whole web-components doc in one file. Each component has its own page at `https://ui-sdk.dev/docs/web-components/components/<name>.md`. Those pages are the source of truth for tag and attribute names. The notes below give the shape, for when a fetch fails.
 
-## Load it: inline, never from the CDN
+## Make it self-contained
 
-The docs load `https://ui-sdk.dev/web.js` and `web.css` from the CDN. Leave those two tags out: the Review viewer blocks them and the page renders unstyled, with every component dead. Write the markup, then inline the components the page uses:
+Keep the stylesheet tag from the docs, pinned to an exact version. Leave out the `web.js` script tag. Then bundle the components the page uses:
 
-```bash
-python3 SKILL/scripts/inline-ui-sdk.py artifacts/<slug>/index.html
+```html
+<link rel="stylesheet" href="https://ui-sdk.dev/web@0.1.0-beta.19.css" />
 ```
 
-It finds every `<ui-*>` tag, bundles those components and `web.css` (pinned to one release; `--version` changes it), and writes them between `<!-- ui-sdk:start -->` and `<!-- ui-sdk:end -->` in `<head>`. Three components came to about 250 KB. Rerun it after adding a component; it replaces its own block. Needs node and npm.
+```bash
+python3 SKILL/scripts/inline.py artifacts/<slug>/index.html \
+  --npm @ui-sdk/web@0.1.0-beta.19 --npm @ui-sdk/core@0.1.0-beta.19 \
+  --import @ui-sdk/web/tabs --import @ui-sdk/web/dialog
+```
 
-Your own CSS can use the `--ui-*` variables only because `web.css` is inlined with them. Give each one a fallback when the page should still read without UI SDK: `var(--ui-foreground, CanvasText)`.
+Use one `--import @ui-sdk/web/<component>` per component. A component's name is its root tag without `ui-`, so `<ui-alert-dialog-content>` belongs to `alert-dialog`. Three components came to about 250 KB. `npm view @ui-sdk/web dist-tags` shows the newest release. Use the same version in the stylesheet URL and both packages.
 
 ## Markup shape
 
-- Root `ui-<name>`, parts `ui-<name>-<part>`: `ui-popover`, `ui-popover-trigger`, `ui-popover-content`.
-- Triggers and close parts wrap your own native element: `<ui-toggle><button type="button">Bold</button></ui-toggle>`. `as-child` binds a part to its first child: `<ui-menu-item as-child><a href="#settings">Settings</a></ui-menu-item>`.
-- Initial state: `default-open`, `default-value`, `default-checked`, `default-pressed` (lists comma-separated).
-- Events: `openchange`, `valuechange`, `pressedchange`. They do not bubble; read `event.detail.value`. Listen on the element itself.
-- Setting a property or attribute from script fires no change event. Data lists (`items` on Select, Menu) are JS properties, set after `await customElements.whenDefined("ui-select")`.
-- Unknown elements render inline: give layout roots (`ui-tabs`, `ui-accordion`, panels) `display: block` so they fill their container.
-- Write `hidden` on popup content, backdrops and closed accordion panels, as the component docs do, so nothing flashes before the script loads.
-- Keep dialogs outside forms. Popups use the top layer, so they need no portal.
+- The root is `ui-<name>` and its parts are `ui-<name>-<part>`, as in `ui-popover`, `ui-popover-trigger` and `ui-popover-content`.
+- Triggers and close parts wrap your own native element: `<ui-toggle><button type="button">Bold</button></ui-toggle>`. `as-child` binds a part to its first child, as in `<ui-menu-item as-child><a href="#settings">Settings</a></ui-menu-item>`.
+- `default-open`, `default-value`, `default-checked` and `default-pressed` set the starting state. Lists are comma-separated.
+- The elements fire `openchange`, `valuechange` and `pressedchange`. These events do not bubble, so listen on the element itself and read `event.detail.value`.
+- Setting a property or attribute from script fires no change event. Data lists such as `items` on Select and Menu are JavaScript properties. Set them after `await customElements.whenDefined("ui-select")`.
+- Browsers render unknown elements inline. Give layout roots such as `ui-tabs`, `ui-accordion` and their panels `display: block` so they fill their container.
+- Write `hidden` on popup content, backdrops and closed accordion panels, as the component docs do, so nothing flashes before the script runs.
+- Keep dialogs outside forms. Popups open in the top layer and need no portal.
 
 ## Styling
 
-- `web.css` gives the default look and follows the OS light/dark scheme through `light-dark()`.
-- Its rules sit in `@layer ui-sdk`, so your unlayered CSS wins. Put `@layer ui-sdk;` first in your `<style>` to fix the order.
-- Theme through variables on `:root`: `--ui-background`, `--ui-foreground`, `--ui-primary`, `--ui-primary-foreground`, `--ui-muted`, `--ui-border`, `--ui-ring`, `--ui-radius` (default `0`), `--ui-font-sans`, `--ui-font-mono`, `--ui-font-size`.
-- Style state with the attributes the elements set: `[data-pressed]`, `[data-disabled]`, `[data-slot="…"]`.
-
-## Limits
-
-- Beta: APIs may change between 0.x releases, which is why `inline-ui-sdk.py` pins one. Find the newest with `npm view @ui-sdk/web dist-tags`.
+- `web.css` gives the default look and follows the system light or dark scheme through `light-dark()`.
+- Its rules sit in `@layer ui-sdk`, so your unlayered CSS wins. Put `@layer ui-sdk;` first in your `<style>` to fix the layer order.
+- Theme it with variables on `:root`. The main ones are `--ui-background`, `--ui-foreground`, `--ui-primary`, `--ui-primary-foreground`, `--ui-muted`, `--ui-border`, `--ui-ring`, `--ui-radius` (default `0`), `--ui-font-sans`, `--ui-font-mono` and `--ui-font-size`.
+- Style state with the attributes the elements set, such as `[data-pressed]`, `[data-disabled]` and `[data-slot="…"]`.
+- Your own CSS can use the `--ui-*` variables only while `web.css` is in the page. Give each a fallback, as in `var(--ui-foreground, CanvasText)`, so the page still reads without it.

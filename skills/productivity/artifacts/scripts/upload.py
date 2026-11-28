@@ -36,7 +36,6 @@ def main() -> None:
     root = Path(sys.argv[1]).resolve()
     raw = sys.stdin.read() if sys.argv[2] == "-" else Path(sys.argv[2]).read_text()
     plan = json.loads(raw)
-    plan = plan.get("structuredContent", plan)  # mcporter --output json may wrap it
     bearer = token()
     failed = 0
     for item in plan["files"]:
