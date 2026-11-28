@@ -4,24 +4,19 @@ UI SDK (Vercel, Apache-2.0, source at `vercel-labs/ui`, in beta) is an accessibl
 
 ## Before writing markup
 
-Fetch `https://ui-sdk.dev/web.md`: the whole web-components doc in one file, written for a page that loads `web.js` and `web.css`. Per-component docs live at `https://ui-sdk.dev/docs/web-components/components/<name>.md`. Treat those pages as the source of truth for tag and attribute names; what follows is the shape, so a fetch failure does not leave you guessing.
+Fetch `https://ui-sdk.dev/web.md`: the whole web-components doc in one file. Per-component docs live at `https://ui-sdk.dev/docs/web-components/components/<name>.md`. Treat those pages as the source of truth for tag and attribute names; what follows is the shape, so a fetch failure does not leave you guessing.
 
-## Load it
+## Load it: inline, never from the CDN
 
-Pin an exact release so a published version keeps working. `web@0` redirects to the newest one; read the version from the redirect:
+The docs load `https://ui-sdk.dev/web.js` and `web.css` from the CDN. Leave those two tags out: the Review viewer blocks them and the page renders unstyled, with every component dead. Write the markup, then inline the components the page uses:
 
 ```bash
-curl -sI https://ui-sdk.dev/web@0.js | grep -i '^location'   # location: /web@0.1.0-beta.19.js
+python3 SKILL/scripts/inline-ui-sdk.py artifacts/<slug>/index.html
 ```
 
-Use that same version in both tags:
+It finds every `<ui-*>` tag, bundles those components and `web.css` (pinned to one release; `--version` changes it), and writes them between `<!-- ui-sdk:start -->` and `<!-- ui-sdk:end -->` in `<head>`. Three components came to about 250 KB. Rerun it after adding a component; it replaces its own block. Needs node and npm.
 
-```html
-<link rel="stylesheet" href="https://ui-sdk.dev/web@0.1.0-beta.19.css" />
-<script type="module" src="https://ui-sdk.dev/web@0.1.0-beta.19.js"></script>
-```
-
-Each component loads the first time its tags appear on the page. Functions import from the same release, for example `import { createParts, definePrimitive } from "https://ui-sdk.dev/web@<version>/core.js"`.
+Your own CSS can use the `--ui-*` variables only because `web.css` is inlined with them. Give each one a fallback when the page should still read without UI SDK: `var(--ui-foreground, CanvasText)`.
 
 ## Markup shape
 
@@ -43,6 +38,4 @@ Each component loads the first time its tags appear on the page. Functions impor
 
 ## Limits
 
-- Needs the network: the CDN is the only source in a single-file artifact.
-- A strict CSP must allow `https://ui-sdk.dev` in `script-src` and `style-src`; without `'unsafe-inline'` styles, add `<meta property="csp-nonce" />` to the head.
-- Beta: APIs may change between 0.x releases, which is why the version is pinned.
+- Beta: APIs may change between 0.x releases, which is why `inline-ui-sdk.py` pins one. Find the newest with `npm view @ui-sdk/web dist-tags`.

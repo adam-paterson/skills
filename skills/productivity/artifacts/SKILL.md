@@ -9,7 +9,7 @@ An **artifact** is a real file on disk, published as an immutable version to the
 
 Pick the smallest form that does the job:
 
-- **One self-contained `index.html`** by default: mocks, prototypes, reports, diagrams, rendered docs. Inline CSS, JS, SVG and small images; load libraries from pinned CDN URLs.
+- **One self-contained `index.html`** by default: mocks, prototypes, reports, diagrams, rendered docs. Every script and stylesheet sits inline in the file. The Review viewer and the Inbox preview render the HTML in a sandbox whose CSP blocks scripts and styles from other hosts, so a CDN `<script>` or `<link>` silently breaks the page there. Images and fonts may load from anywhere.
 - **A finished directory** with `index.html` at its root for multi-page work or a built static site. Client-side routing publishes with `--spa`.
 
 Save it inside the project at `artifacts/<slug>/`, with a kebab-case slug naming the thing (`checkout-flow-mock`). The local copy stays there: the Inbox attaches it and the next version starts from it.
@@ -20,18 +20,22 @@ Done when: the form and the path are chosen.
 
 - **Interactive UI** (forms, dialogs, menus, tabs, pickers): use UI SDK web components. Read [`references/ui-sdk.md`](references/ui-sdk.md) before writing markup.
 - **Charts and dashboards**: follow the `dataviz` skill when it is installed.
-- **Diagrams**: inline SVG, or Mermaid from a pinned CDN.
+- **Diagrams**: inline SVG. Render Mermaid to SVG first (`npx -y @mermaid-js/mermaid-cli -i in.mmd -o out.svg`) and paste the SVG in.
+- **Any other library**: inline its built file in a `<script>`, the way `inline-ui-sdk.py` does for UI SDK.
 - **Everything else**: semantic HTML and one `<style>` block.
 
 Make it read on its own: a title, a one-line purpose at the top, real or realistic data, and both light and dark schemes (`color-scheme: light dark`). Every control does something visible.
 
-Done when: the file opens with no build step and nothing is a placeholder the person would have to imagine.
+Done when: the file opens with no build step, it has no `<script src>` or stylesheet `<link>` pointing at another host, and nothing is a placeholder the person would have to imagine.
 
 ## 3. Check
 
-Open it in a real browser (the `agent-browser` skill, Playwright, or the host's browser tool), served over `http://` when it loads module scripts from disk. Take a screenshot of the first screen, read the console, and click through the main flow once.
+Check it twice:
 
-Done when: you hold a screenshot, the console shows zero errors, and every control in the main flow has been clicked once. Fix and repeat until all three hold.
+1. **As the person sees it**: run `scripts/review-check.mjs` (see the comment at its top for setup). It loads the page in a copy of the Review viewer's sandbox and CSP, at phone width, saves a screenshot and lists every blocked resource and console error.
+2. **The main flow**: open it in a real browser (the `agent-browser` skill, Playwright, or the host's browser tool) and click through the main flow once.
+
+Done when: `review-check.mjs` exits clean, you have looked at its screenshot, and every control in the main flow has been clicked once with zero console errors. Fix and repeat until all of these hold.
 
 ## 4. Publish
 
