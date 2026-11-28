@@ -1,0 +1,4 @@
+interface:
+  display_name: "Artifacts"
+  short_description: "Build, check and publish artifacts to the Artifact Server"
+  default_prompt: "Use $artifacts to build this as an artifact, check it in a browser, publish it to the Artifact Server and give me the review link."
